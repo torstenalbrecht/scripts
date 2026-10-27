@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# ytdl – Wrapper, der yt_download.py im Container ausführt.
+# Nutzung: ytdl <URL> [--audio] [-q 1080] [--from-start]
+# Bot-Check? cookies.txt nach ~/.config/ytdl/cookies.txt legen (oder YTDL_COOKIES=...)
+# Ziel: ./downloads im aktuellen Ordner (überschreibbar mit YTDL_OUT=...)
+
+set -euo pipefail
+
+IMAGE="ytdl:latest"
+OUT="${YTDL_OUT:-$PWD/downloads}"
+ENGINE="$(command -v podman || command -v docker || true)"
+
+if [[ -z "$ENGINE" ]]; then
+  echo "Weder podman noch docker gefunden." >&2
+  exit 1
+fi
+
+mkdir -p "$OUT"
+
+# Rootless Podman: Dateien gehören danach deinem User
+extra=()
+[[ "$ENGINE" == *podman ]] && extra+=(--userns=keep-id)
+
+# Cookies gegen YouTube-Bot-Check: YTDL_COOKIES=~/cookies.txt ytdl <URL>
+# Standard: ~/.config/ytdl/cookies.txt, falls vorhanden
+COOKIES="${YTDL_COOKIES:-$HOME/.config/ytdl/cookies.txt}"
+if [[ -f "$COOKIES" ]]; then
+  # Kopie mounten: yt-dlp schreibt Cookies zurück, das Original bleibt unangetastet
+  TMP_COOKIES="$(mktemp)"
+  trap 'rm -f "$TMP_COOKIES"' EXIT
+  cp "$COOKIES" "$TMP_COOKIES"
+  chmod 644 "$TMP_COOKIES"
+  extra+=(-v "$TMP_COOKIES:/cookies.txt:Z" -e YTDL_COOKIES_FILE=/cookies.txt)
+  echo "→ Nutze Cookies aus $COOKIES" >&2
+elif [[ -n "${YTDL_COOKIES:-}" ]]; then
+  echo "Cookie-Datei nicht gefunden: $YTDL_COOKIES" >&2
+  exit 1
+fi
+
+# ${extra[@]+...}: leeres Array ist unter Bash 3.2 (macOS) + set -u sonst ein Fehler
+"$ENGINE" run --rm -it ${extra[@]+"${extra[@]}"} \
+  -v "$OUT:/downloads:Z" \
+  "$IMAGE" "$@"

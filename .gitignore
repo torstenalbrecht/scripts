@@ -1,0 +1,35 @@
+# Geheimnisse — niemals committen
+.env
+deploy.env
+.env.db-secret
+ReADME_EINSPIELEN.md
+
+# Folder
+python/video/youtube_download/downloads
+python/video/youtube_download/.config
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker
+*.log
